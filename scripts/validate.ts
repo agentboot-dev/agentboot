@@ -1455,7 +1455,34 @@ async function main(): Promise<void> {
         )
       )
     );
-    process.exit(1);
+    // `cli-reference.md` documents `2 = warnings (with --strict)`, and until now
+    // nothing ever returned it: strict-escalated warnings fell into this generic
+    // path and exited 1, so no caller could tell "clean but for warnings you
+    // chose to escalate" from "genuinely broken". That distinction is the entire
+    // reason a second code exists — a CI job that wants to block on real errors
+    // and merely report warnings had no signal to branch on.
+    //
+    // Warnings-only means exactly this: every failing check failed BECAUSE of
+    // strict escalation, i.e. it carries no errors of its own. One real error
+    // anywhere returns 1, because the run is broken regardless of what else is
+    // in it.
+    //
+    // Tested per failing check rather than on the total error count. Today
+    // `fail()` is the only way `passed` becomes false and it always pushes an
+    // error, so the two are equivalent — but that is an invariant of the current
+    // code, and a future check setting `result.passed = false` directly would
+    // turn a hard failure into a reported exit 2. Reading `!c.passed` as well
+    // costs nothing and cannot be wrong.
+    const hardFailures = failures.filter((c) => c.errors.length > 0 || !c.passed);
+    const warningsOnly = strictMode && hardFailures.length === 0;
+    if (warningsOnly) {
+      console.log(
+        chalk.yellow(
+          "  Exit 2: warnings only, escalated by --strict. No check reported an error."
+        )
+      );
+    }
+    process.exit(warningsOnly ? 2 : 1);
   }
 }
 

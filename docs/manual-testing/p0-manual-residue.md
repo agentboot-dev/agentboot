@@ -21,7 +21,7 @@ Budget: about 20 minutes, plus however long you spend reading output like a user
 | scripted — objective pass criteria asserted by the suite | **59** | plus 1 substitute case, `TP-01-PKG`, covering the offline half of TP-01-1/-2 |
 | not scriptable at all | **2** | TP-01-1, TP-01-2 — see §1. Both were run by hand on 2026-08-15 once `0.21.0` was on the registry; TP-01-2 is done and TP-01-1 is down to one PATH check |
 | scripted, but carrying a judgement residue | 9 | §2 — the assertion holds; the *quality* is yours to grade |
-| decisions waiting on you | 2 | §3 — two known defects the suite names and does not hide |
+| decisions waiting on you | **0** | §3 — the two known defects were ruled "fix the code" on 2026-08-16 and both now pass; the register is empty |
 
 Every scripted case has a negative control behind it: `--prove` breaks one thing per
 case and requires the case to go red, then reverts it and requires green. Run it if
@@ -108,27 +108,40 @@ gets anywhere.
 
 ---
 
-## 3. Two decisions, not tests
+## 3. Two decisions, not tests — BOTH RULED, BOTH FIXED (2026-08-16)
 
-The suite reports these as **known defects**: the assertion encodes the product's own
-documented contract, the product does not meet it, and the register says so out loud
-rather than quietly asserting the broken behaviour. Neither reddens the run. Both need
-a ruling — fixed, or accepted in writing.
+The suite reported these as **known defects**: the assertion encoded the product's own
+documented contract, the product did not meet it, and the register said so out loud
+rather than quietly asserting the broken behaviour. Neither reddened the run. Both
+needed a ruling — fixed, or accepted in writing.
 
-- [ ] **`validate --strict` exits 1, not 2.**
+**Both were ruled "fix the code."** Both cases now PASS and `KNOWN_DEFECTS` in
+`scripts/qa/p0-cases.ts` is empty. Nothing in this section is waiting on you.
+
+- [x] **`validate --strict` exited 1, not 2.** — **FIXED.**
       `docs/cli-reference.md` documents `2 = warnings found (with --strict)`.
-      Strict-escalated warnings fall into the generic failure path and exit 1, so
-      nothing downstream can distinguish "warnings only" from "hard errors".
+      Strict-escalated warnings fell into the generic failure path and exited 1, so
+      nothing downstream could distinguish "warnings only" from "hard errors". The
+      summary block now returns 2 when strict mode is on and no check reported an
+      error of its own; one real error anywhere still returns 1, because the run is
+      broken regardless of what else is in it.
       Reproduce: disable a persona that exists in `core/` to raise a WARN, then run
-      `agentboot validate --strict; echo $?`.
+      `agentboot validate --strict; echo $?` → `2`.
 
-- [ ] **Compiled Claude subagents carry no provenance header.**
+- [x] **Compiled Claude subagents carried no provenance header.** — **FIXED.**
       With `output.provenanceHeaders: true`, `dist/copilot/**/copilot-instructions.md`
-      carries the "compiled output — do not edit" block and
-      `dist/claude/core/agents/*.md` does not. Cursor's omission is deliberate (its
+      carried the "compiled output — do not edit" block and
+      `dist/claude/core/agents/*.md` did not. Cursor's omission is deliberate (its
       `.mdc` output strips HTML comments by design); the Claude agents path simply
-      never calls `withProvenance()`. The most-read artifact in the tree ships with no
-      trace of where it came from while the config says the control is on.
+      never called `withProvenance()`. The most-read artifact in the tree shipped with
+      no trace of where it came from while the config said the control was on. That
+      path now calls `withProvenance()`, which inserts the header after the closing
+      `---` so the file still opens with the YAML delimiter Claude Code's loader
+      requires, and returns content untouched when the config turns headers off.
+
+> **An empty known-defect register is not a claim that the product has no defects.** It
+> is a claim that no case in this suite currently asserts a documented contract the
+> product fails to meet. §2 and §4 remain the honest statement of what is unmeasured.
 
 ---
 

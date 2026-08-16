@@ -207,23 +207,26 @@ export interface KnownDefect {
  * for an absence of defects. Fixing one makes its case XPASS, which DOES
  * redden the run until the entry is removed.
  */
-export const KNOWN_DEFECTS: Record<string, KnownDefect> = {
-  "TP-03-12": {
-    documented: "`validate --strict` exits 2 when warnings are present (docs/cli-reference.md)",
-    observed: "it exits 1 — strict-escalated warnings fall into the generic failure path",
-    why: "validate.ts summary block exits 1 for any effective failure; nothing ever returns 2",
-  },
-  "TP-04-12": {
-    documented:
-      "with output.provenanceHeaders: true, at least 2 of {Claude agent, Copilot instructions, Cursor rule} " +
-      "carry a 'compiled output — do not edit' header",
-    observed:
-      "only the Copilot instructions file does. Cursor is deliberate (its .mdc output strips HTML comments), " +
-      "but the Claude agents/ path never calls withProvenance() at all, so the most-consumed artifact in the " +
-      "tree ships with no provenance while the config claims the control is on",
-    why: "compile.ts builds the agent file from its own frontmatter + body and skips withProvenance()",
-  },
-};
+/**
+ * EMPTY, and that is the point.
+ *
+ * Both original entries — TP-03-12 (`validate --strict` exited 1 where the docs
+ * documented 2) and TP-04-12 (compiled Claude subagents carried no provenance
+ * header while `provenanceHeaders: true` said the control was on) — were fixed
+ * on 2026-08-16 rather than accepted, and removed here in the same change.
+ *
+ * That is the register working as designed. It held two defects in the open for
+ * one release, printed on every run, refusing to let a green suite imply their
+ * absence — and the XPASS rule forced this file to be updated the moment they
+ * were fixed, so the register could not rot into a description of a product
+ * that no longer exists.
+ *
+ * An empty register is NOT a claim that the product has no defects. It is a
+ * claim that no case in this suite currently asserts a documented contract the
+ * product fails to meet. `docs/manual-testing/p0-manual-residue.md` remains the
+ * honest statement of what is unmeasured.
+ */
+export const KNOWN_DEFECTS: Record<string, KnownDefect> = {};
 
 // ---------------------------------------------------------------------------
 // Case type

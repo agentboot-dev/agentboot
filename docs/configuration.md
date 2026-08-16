@@ -189,7 +189,7 @@ gotchas, and instructions). Scaffold one with `agentboot add domain <name>`.
 | Field | Type | Default | Description |
 |---|---|---|---|
 | `output.distPath` | string | `./dist` | Where compiled output is written before syncing. |
-| `output.provenanceHeaders` | boolean | `true` | Add source-file + timestamp provenance headers to output. |
+| `output.provenanceHeaders` | boolean | `true` | Add source-file + timestamp provenance headers to output. **Reaches every Markdown surface except Cursor**: Claude agents and skills, Copilot instructions, gotchas and instruction files all carry the header (after the frontmatter, so frontmatter-first formats still open with `---`). Cursor `.mdc` output does **not**, and cannot — Cursor strips HTML comments from `.mdc`, so a header there would be silently discarded rather than shown. Setting this `false` removes the header everywhere. |
 | `output.failOnDirtyDist` | boolean | `false` | **Deprecated, ignored.** `dist/` is now rebuilt from empty on every build and pruned, so a dirty `dist/` is structurally impossible. Setting the key prints a deprecation warning; the build no longer fails. |
 | `output.tokenBudget.warnAt` | number | `8000` | Per-persona estimated-token warning threshold (informational — warns, never blocks). |
 | `output.tokenBudget.failAt` | number | — | Opt-in hard ceiling: the build **fails** when a compiled persona's estimated size exceeds it — the CI gate for prompt-size regressions. The build also writes `dist/persona-sizes.json` so hub PRs show size changes as a reviewable diff. Estimates use a chars/4 heuristic — a stable relative measure, not an exact tokenizer count. |

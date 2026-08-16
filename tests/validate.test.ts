@@ -480,11 +480,48 @@ describe("validate --strict mode", () => {
 
       // With --strict: warnings are promoted to failures → exit non-zero
       const { status, output } = runValidateExpectFailRaw(`--config ${tmpConfig} --strict`);
-      // Implementation currently exits 1, not 2. If this fails, the code was changed
-      // to emit 2 and the test should be updated to expect(status).toBe(2).
-      expect(status).toBe(1);
+      // 2, per docs/cli-reference.md: "0 = pass, 1 = errors, 2 = warnings (with
+      // --strict)". This assertion read `toBe(1)` for as long as the flag
+      // existed, with a comment predicting the day the code would be fixed —
+      // TP-04's sibling defect TP-03-12, ruled "fix the code" on 2026-08-16.
+      //
+      // The distinction is the whole reason a second code exists: a CI job that
+      // wants to BLOCK on real errors and merely REPORT warnings has nothing to
+      // branch on if both exit 1. The counter-case below is what makes this
+      // assertion mean something.
+      expect(status).toBe(2);
       // Output must reference strict mode
       expect(output.toLowerCase()).toMatch(/strict/);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  // The counter-case, without which the assertion above proves nothing: if the
+  // code simply returned 2 for every failure, that test would still pass and
+  // the exit codes would be exactly as useless as when both were 1.
+  it("--strict: still exits 1 when a real ERROR is present, not 2", () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "agentboot-strict-err-"));
+    const tmpConfig = path.join(tmpDir, "agentboot.config.json");
+    fs.writeFileSync(
+      tmpConfig,
+      JSON.stringify({
+        org: "test-org",
+        // A persona that does not exist in core/ is an ERROR, not a warning.
+        personas: { enabled: ["no-such-persona-exists-anywhere"] },
+        traits: { enabled: [] },
+        instructions: { enabled: [] },
+      })
+    );
+
+    try {
+      // 1 both with and without --strict: a hard error is a hard error, and
+      // escalating warnings must not downgrade it to "warnings only".
+      expect(runValidateExpectFailRaw(`--config ${tmpConfig}`).status).toBe(1);
+
+      const { status, output } = runValidateExpectFailRaw(`--config ${tmpConfig} --strict`);
+      expect(status, output).toBe(1);
+      expect(output).toMatch(/ERROR/);
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }

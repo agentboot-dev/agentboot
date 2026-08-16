@@ -150,6 +150,19 @@ describe("compile script", () => {
       // Verify body content contains injected traits
       expect(content).toContain("<!-- traits:start -->");
       expect(content).toContain("<!-- traits:end -->");
+      // TP-04-12: the compiled subagent is the most-consumed artifact in the
+      // tree, and this path built its frontmatter and body by hand and never
+      // called withProvenance() — so `output.provenanceHeaders: true` was a
+      // claim with no mechanism on the one file a developer actually opens.
+      expect(
+        content,
+        `${agent.file} carries no provenance header; provenanceHeaders defaults to true`,
+      ).toContain("AgentBoot compiled output — do not edit manually.");
+      // AFTER the frontmatter, not before it: Claude Code's loader and the
+      // Agent Skills validator both require the file to OPEN with `---`.
+      expect(content.indexOf("AgentBoot compiled output")).toBeGreaterThan(
+        content.indexOf("\n---\n"),
+      );
     }
   });
 

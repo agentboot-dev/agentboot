@@ -9,6 +9,39 @@ full PR-level detail; this file is the curated, human-readable summary.
 
 ## [Unreleased]
 
+### Fixed
+
+- **`validate --strict` now exits 2 on warnings-only runs, as documented.** `cli-reference.md`
+  has documented `2 = warnings found (with --strict)` for as long as the flag has existed, and
+  nothing ever returned it — strict-escalated warnings fell into the generic failure path and
+  exited 1, so no caller could tell "clean but for warnings you chose to escalate" from
+  "genuinely broken". A CI job wanting to block on real errors and merely report warnings had no
+  signal to branch on. One real error anywhere still exits 1.
+- **Compiled Claude subagents carry a provenance header.** With `output.provenanceHeaders: true`,
+  `dist/claude/**/agents/*.md` now opens with the "compiled output — do not edit" block after its
+  frontmatter. This path built its frontmatter and body by hand and never called
+  `withProvenance()`, so the most-consumed artifact in the tree shipped with no trace of where it
+  came from while the config claimed the control was on. Cursor's omission remains deliberate —
+  its `.mdc` output strips HTML comments.
+
+Both were registered known defects, printed on every P0 run for a release rather than hidden.
+`KNOWN_DEFECTS` is now empty; the register's XPASS rule forced it to be emptied in the same change
+that fixed them, so it cannot rot into a description of a product that no longer exists.
+
+### Added
+
+- **`Validate` accepts `workflow_dispatch`.** A branch that is neither `main`/`release/**` nor
+  attached to an open PR could previously only be tested by pushing a commit. The trigger takes no
+  inputs, deliberately: an input narrowing the OS matrix would make the required gate's matrix a
+  computed expression, and a bad expression means a PR running one leg and reporting green.
+- **The published tarball's exclusion of `website/` is now a probe, not a sentence.**
+  `SECURITY.md` accepts three dependency advisories on the grounds that the docs-site tree never
+  reaches a user; the test suite now runs `npm pack` and fails if any `website/` path reaches the
+  tarball, so that boundary is re-measured on every CI run.
+- **The Windows shell-less launch guard covers `npm`/`npx`/`yarn`/`pnpm`,** not just the
+  `node_modules/.bin/tsx` shim. All are `.cmd` files on Windows and fail identically — ENOENT with
+  empty output, which reads as a broken product rather than a broken test.
+
 ## [0.21.0] — 2026-08-15
 
 ### Deferred to v1.1 — ruled 2026-08-11
