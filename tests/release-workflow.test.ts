@@ -137,14 +137,23 @@ describe("release.yml — decoupled publish contract", () => {
  */
 describe("published tarball — the boundary SECURITY.md's dispositions rest on", () => {
   const packed = (() => {
-    const r = spawnSync("npm", ["pack", "--dry-run", "--json"], {
+    // `shell: true`, deliberately. On Windows the executable is `npm.cmd`, and
+    // Node will not launch a `.cmd` without a shell — `spawnSync("npm", [...])`
+    // fails there with ENOENT and EMPTY output, which is the exact shape that
+    // produced 302 phantom Windows failures in this release via
+    // `node_modules/.bin/tsx`. tests/no-bin-shim-spawn.test.ts guards that
+    // specific shim and would not have caught this one, so the comment is the
+    // guard here: any `npm`/`npx` launched from a test needs a shell.
+    const r = spawnSync("npm pack --dry-run --json", {
       cwd: ROOT,
       encoding: "utf8",
+      shell: true,
       timeout: 180_000,
     });
     if (r.status !== 0) {
       throw new Error(
-        `npm pack --dry-run failed (status ${r.status}): ${r.stderr ?? ""}`,
+        `npm pack --dry-run failed (status ${r.status}${r.error ? `, ${r.error.message}` : ""}): ` +
+          `${r.stdout ?? ""}${r.stderr ?? ""}`,
       );
     }
     const start = r.stdout.indexOf("[");
