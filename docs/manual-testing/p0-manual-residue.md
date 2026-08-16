@@ -6,6 +6,11 @@ suite alone is not a completed P0 pass, and the suite says so on every run.
 
 Budget: about 20 minutes, plus however long you spend reading output like a user.
 
+> **Last scripted run: 2026-08-15 against `d8c4f7b` (the v0.21.0 cut) —
+> 58 PASS / 2 XFAIL / 0 FAIL, negative controls 14/14 red.** Evidence and its limits:
+> [`p0-run-2026-08-15.md`](./p0-run-2026-08-15.md). That run also cleared §1 below
+> as far as a script can reach; what remains of it is one PATH check on your machine.
+
 ---
 
 ## The count
@@ -14,7 +19,7 @@ Budget: about 20 minutes, plus however long you spend reading output like a user
 |---|---:|---|
 | P0 cases in the plan (TP-01, 02, 03, 04, 05, 09) | **61** | |
 | scripted — objective pass criteria asserted by the suite | **59** | plus 1 substitute case, `TP-01-PKG`, covering the offline half of TP-01-1/-2 |
-| not scriptable at all | **2** | TP-01-1, TP-01-2 — see §1 |
+| not scriptable at all | **2** | TP-01-1, TP-01-2 — see §1. Both were run by hand on 2026-08-15 once `0.21.0` was on the registry; TP-01-2 is done and TP-01-1 is down to one PATH check |
 | scripted, but carrying a judgement residue | 9 | §2 — the assertion holds; the *quality* is yours to grade |
 | decisions waiting on you | 2 | §3 — two known defects the suite names and does not hide |
 
@@ -42,11 +47,17 @@ npm resolves it, links the shim, and puts it on PATH.
       **Pass:** install exits 0 with no errors, and `which` prints a path.
       **Fail:** any install error, or `which` prints nothing (then check
       `npm config get prefix`/bin is on PATH before filing a bug).
+      *2026-08-15: the package side of this passed against `0.21.0` in an isolated
+      prefix — npm resolved it, the bin symlink was correct, the shim ran and
+      reported `0.21.0`. Only the PATH half is left, because it is a property of
+      your machine and not of the package.*
 
-- [ ] **TP-01-2 — npx, with no global install.**
+- [x] **TP-01-2 — npx, with no global install.**
       `npx agentboot@<version> --help`.
       **Pass:** the help text prints and lists `build`, `validate`, `sync`,
       `install`, `doctor`. **Fail:** an error, or no output.
+      *2026-08-15: PASS against `0.21.0`. Runs from the npx cache and touches
+      nothing on the operator's machine, so it needed no human.*
 
 ---
 

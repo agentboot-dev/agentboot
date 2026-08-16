@@ -6,6 +6,24 @@ on:
       - main
       - "release/**"
   pull_request:
+  # Manual runs against an arbitrary ref.
+  #
+  # Without this, a branch that is neither `main`/`release/**` nor attached to an
+  # open PR can only be tested by pushing a commit — so every "did that fix the
+  # Windows leg?" cost an empty commit and a full round trip. The v0.21.0 branch
+  # burned five of those.
+  #
+  # DELIBERATELY takes no inputs. An input narrowing the OS matrix was considered
+  # and rejected: it would make the matrix a computed expression on the *merge
+  # gate*, and the failure mode of a bad expression is a PR running one leg and
+  # reporting green — the gate weakening silently, which is the class this
+  # release spent its budget closing. Narrow-scope diagnosis belongs in
+  # debug-runner.yml, which is dispatch-only and gates nothing.
+  #
+  # NOTE: GitHub only offers the dispatch entry for workflows present on the
+  # DEFAULT branch, so this has no effect until it is merged to main. The run
+  # itself uses the workflow file from whichever ref you select.
+  workflow_dispatch:
 
 jobs:
   validate:
