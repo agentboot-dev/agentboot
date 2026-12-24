@@ -92,6 +92,118 @@ function shimLaunches(src: string): string[] {
   return hits;
 }
 
+/**
+ * The same defect, one level more general.
+ *
+ * `npm`, `npx`, `yarn` and `pnpm` are `.cmd` files on Windows, and Node will not
+ * launch a `.cmd` without a shell — identical ENOENT, identical empty output.
+ * `shimLaunches` above does not see them, because it looks for the `.bin/tsx`
+ * path specifically.
+ *
+ * That gap is not hypothetical: on 2026-08-15, an hour after this file's class
+ * was closed, a new probe in `tests/release-workflow.test.ts` was written as
+ * `spawnSync("npm", ["pack", …])` — instance six, in a test added to prevent a
+ * different drift. It was caught by reading, which is precisely the check this
+ * file exists to replace.
+ *
+ * The command-STRING form (`spawnSync("npm pack --json", { shell: true })`) is
+ * correct and must not be flagged; only a bare executable NAME as argv[0]
+ * without `shell` is the defect.
+ */
+const WINDOWS_CMD_EXECUTABLES = ["npm", "npx", "yarn", "pnpm"];
+
+/** The span of a call expression, from its open paren to the matching close. */
+function callBody(code: string, openParenIdx: number): string {
+  let depth = 0;
+  for (let i = openParenIdx; i < code.length; i++) {
+    const ch = code[i];
+    if (ch === "(") depth++;
+    else if (ch === ")") {
+      depth--;
+      if (depth === 0) return code.slice(openParenIdx, i + 1);
+    }
+  }
+  return code.slice(openParenIdx); // unbalanced — treat the rest as the call
+}
+
+function shelllessCmdLaunches(src: string): string[] {
+  const code = src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
+  const hits: string[] = [];
+  const names = WINDOWS_CMD_EXECUTABLES.join("|");
+  // argv[0] must be the bare name and nothing else — a command string like
+  // "npm pack --json" contains a space and is deliberately not matched.
+  const re = new RegExp(`(spawnSync|execFileSync)(\\()\\s*["'](${names})["']\\s*,`, "g");
+  for (const m of code.matchAll(re)) {
+    const body = callBody(code, m.index! + m[1]!.length);
+    // The question is whether the author CONSIDERED the shell, not whether they
+    // wrote a literal `true`. Requiring `true` flags
+    // `shell: process.platform === "win32"` — the correct conditional form,
+    // already used in tests/evaluator-journey.test.ts — and a check that fires
+    // on correct code is noise, which is how a check gets switched off. This
+    // detector's predecessor made exactly that mistake on the shell-string form.
+    if (/\bshell\s*:\s*false\b/.test(body)) {
+      hits.push(`${m[1]}("${m[3]}", …) with shell explicitly false`);
+      continue;
+    }
+    if (/\bshell\s*:/.test(body)) continue;
+    hits.push(`${m[1]}("${m[3]}", …) with no shell`);
+  }
+  return hits;
+}
+
+describe("no test launches a Windows .cmd executable without a shell", () => {
+  it("the detector can fail, and does not fire on the correct forms", () => {
+    expect(shelllessCmdLaunches(`spawnSync("npm", ["pack"]);`)).toHaveLength(1);
+    expect(shelllessCmdLaunches(`execFileSync("npx", ["tsx", f]);`)).toHaveLength(1);
+    // Multi-line argv form — the shape a single-line grep missed as occurrence #4.
+    expect(
+      shelllessCmdLaunches(`spawnSync(\n  "npm",\n  ["pack", "--json"],\n  { cwd: ROOT },\n);`),
+    ).toHaveLength(1);
+
+    // Correct forms, none of which may be flagged: a shell is present, or the
+    // first argument is a command STRING rather than a bare name.
+    expect(
+      shelllessCmdLaunches(`spawnSync("npm", ["pack"], { cwd: ROOT, shell: true });`),
+    ).toHaveLength(0);
+    expect(
+      shelllessCmdLaunches(`spawnSync("npm pack --dry-run --json", { shell: true });`),
+    ).toHaveLength(0);
+    expect(shelllessCmdLaunches(`execSync("npm pack --json", { cwd: ROOT });`)).toHaveLength(0);
+    // Nested parens inside the options object must not end the call early.
+    expect(
+      shelllessCmdLaunches(
+        `spawnSync("npm", ["pack"], { cwd: path.join(ROOT, "x"), shell: true });`,
+      ),
+    ).toHaveLength(0);
+    // The conditional form, which is what this repo actually uses and which the
+    // first draft of this detector wrongly flagged.
+    expect(
+      shelllessCmdLaunches(
+        `spawnSync("npm", ["ci"], { cwd: d, shell: process.platform === "win32" });`,
+      ),
+    ).toHaveLength(0);
+    // Explicitly disabled is a considered-and-wrong choice, and does get flagged.
+    expect(
+      shelllessCmdLaunches(`spawnSync("npm", ["pack"], { shell: false });`),
+    ).toHaveLength(1);
+  });
+
+  for (const file of testSources()) {
+    const rel = path.relative(ROOT, file).split(path.sep).join("/");
+    it(`${rel} does not launch npm/npx/yarn/pnpm without a shell`, () => {
+      const hits = shelllessCmdLaunches(fs.readFileSync(file, "utf-8"));
+      expect(
+        hits,
+        `${rel}: ${hits.join(", ")}\n` +
+          `On Windows these are .cmd files and Node cannot launch them without a ` +
+          `shell — the call fails with ENOENT and EMPTY output, which reads as a ` +
+          `broken product rather than a broken test. Pass a command string with ` +
+          `{ shell: true }, or use execSync.`,
+      ).toEqual([]);
+    });
+  }
+});
+
 describe("no test launches the .bin shim without a shell", () => {
   const sources = testSources();
 

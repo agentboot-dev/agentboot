@@ -1312,7 +1312,21 @@ function compilePersona(
     agentFrontmatter.push("---");
     const agentContent = [...agentFrontmatter, "", withoutFrontmatter].join("\n");
 
-    fs.writeFileSync(path.join(agentDir, `${personaName}.md`), agentContent, "utf-8");
+    // TP-04-12: this path built its frontmatter and body by hand and never
+    // called withProvenance(), so `output.provenanceHeaders: true` was a claim
+    // with no mechanism behind it on the MOST-consumed artifact in the tree —
+    // the Claude subagent a developer actually opens. Copilot's instructions
+    // carried the header, Cursor's omission is deliberate (its .mdc output
+    // strips HTML comments), and this one was simply missed.
+    //
+    // withProvenance() inserts AFTER the closing `---`, so the file still opens
+    // with the YAML delimiter that Claude Code's loader requires, and it
+    // returns the content untouched when the config turns headers off.
+    fs.writeFileSync(
+      path.join(agentDir, `${personaName}.md`),
+      withProvenance(agentContent, skillPath, config),
+      "utf-8"
+    );
   }
 
   if (outputFormats.includes("copilot")) {

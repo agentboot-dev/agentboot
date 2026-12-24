@@ -6,6 +6,11 @@ suite alone is not a completed P0 pass, and the suite says so on every run.
 
 Budget: about 20 minutes, plus however long you spend reading output like a user.
 
+> **Last scripted run: 2026-08-15 against `d8c4f7b` (the v0.21.0 cut) —
+> 58 PASS / 2 XFAIL / 0 FAIL, negative controls 14/14 red.** Evidence and its limits:
+> [`p0-run-2026-08-15.md`](./p0-run-2026-08-15.md). That run also cleared §1 below
+> as far as a script can reach; what remains of it is one PATH check on your machine.
+
 ---
 
 ## The count
@@ -14,9 +19,9 @@ Budget: about 20 minutes, plus however long you spend reading output like a user
 |---|---:|---|
 | P0 cases in the plan (TP-01, 02, 03, 04, 05, 09) | **61** | |
 | scripted — objective pass criteria asserted by the suite | **59** | plus 1 substitute case, `TP-01-PKG`, covering the offline half of TP-01-1/-2 |
-| not scriptable at all | **2** | TP-01-1, TP-01-2 — see §1 |
+| not scriptable at all | **2** | TP-01-1, TP-01-2 — see §1. Both were run by hand on 2026-08-15 once `0.21.0` was on the registry; TP-01-2 is done and TP-01-1 is down to one PATH check |
 | scripted, but carrying a judgement residue | 9 | §2 — the assertion holds; the *quality* is yours to grade |
-| decisions waiting on you | 2 | §3 — two known defects the suite names and does not hide |
+| decisions waiting on you | **0** | §3 — the two known defects were ruled "fix the code" on 2026-08-16 and both now pass; the register is empty |
 
 Every scripted case has a negative control behind it: `--prove` breaks one thing per
 case and requires the case to go red, then reverts it and requires green. Run it if
@@ -42,11 +47,17 @@ npm resolves it, links the shim, and puts it on PATH.
       **Pass:** install exits 0 with no errors, and `which` prints a path.
       **Fail:** any install error, or `which` prints nothing (then check
       `npm config get prefix`/bin is on PATH before filing a bug).
+      *2026-08-15: the package side of this passed against `0.21.0` in an isolated
+      prefix — npm resolved it, the bin symlink was correct, the shim ran and
+      reported `0.21.0`. Only the PATH half is left, because it is a property of
+      your machine and not of the package.*
 
-- [ ] **TP-01-2 — npx, with no global install.**
+- [x] **TP-01-2 — npx, with no global install.**
       `npx agentboot@<version> --help`.
       **Pass:** the help text prints and lists `build`, `validate`, `sync`,
       `install`, `doctor`. **Fail:** an error, or no output.
+      *2026-08-15: PASS against `0.21.0`. Runs from the npx cache and touches
+      nothing on the operator's machine, so it needed no human.*
 
 ---
 
@@ -97,27 +108,40 @@ gets anywhere.
 
 ---
 
-## 3. Two decisions, not tests
+## 3. Two decisions, not tests — BOTH RULED, BOTH FIXED (2026-08-16)
 
-The suite reports these as **known defects**: the assertion encodes the product's own
-documented contract, the product does not meet it, and the register says so out loud
-rather than quietly asserting the broken behaviour. Neither reddens the run. Both need
-a ruling — fixed, or accepted in writing.
+The suite reported these as **known defects**: the assertion encoded the product's own
+documented contract, the product did not meet it, and the register said so out loud
+rather than quietly asserting the broken behaviour. Neither reddened the run. Both
+needed a ruling — fixed, or accepted in writing.
 
-- [ ] **`validate --strict` exits 1, not 2.**
+**Both were ruled "fix the code."** Both cases now PASS and `KNOWN_DEFECTS` in
+`scripts/qa/p0-cases.ts` is empty. Nothing in this section is waiting on you.
+
+- [x] **`validate --strict` exited 1, not 2.** — **FIXED.**
       `docs/cli-reference.md` documents `2 = warnings found (with --strict)`.
-      Strict-escalated warnings fall into the generic failure path and exit 1, so
-      nothing downstream can distinguish "warnings only" from "hard errors".
+      Strict-escalated warnings fell into the generic failure path and exited 1, so
+      nothing downstream could distinguish "warnings only" from "hard errors". The
+      summary block now returns 2 when strict mode is on and no check reported an
+      error of its own; one real error anywhere still returns 1, because the run is
+      broken regardless of what else is in it.
       Reproduce: disable a persona that exists in `core/` to raise a WARN, then run
-      `agentboot validate --strict; echo $?`.
+      `agentboot validate --strict; echo $?` → `2`.
 
-- [ ] **Compiled Claude subagents carry no provenance header.**
+- [x] **Compiled Claude subagents carried no provenance header.** — **FIXED.**
       With `output.provenanceHeaders: true`, `dist/copilot/**/copilot-instructions.md`
-      carries the "compiled output — do not edit" block and
-      `dist/claude/core/agents/*.md` does not. Cursor's omission is deliberate (its
+      carried the "compiled output — do not edit" block and
+      `dist/claude/core/agents/*.md` did not. Cursor's omission is deliberate (its
       `.mdc` output strips HTML comments by design); the Claude agents path simply
-      never calls `withProvenance()`. The most-read artifact in the tree ships with no
-      trace of where it came from while the config says the control is on.
+      never called `withProvenance()`. The most-read artifact in the tree shipped with
+      no trace of where it came from while the config said the control was on. That
+      path now calls `withProvenance()`, which inserts the header after the closing
+      `---` so the file still opens with the YAML delimiter Claude Code's loader
+      requires, and returns content untouched when the config turns headers off.
+
+> **An empty known-defect register is not a claim that the product has no defects.** It
+> is a claim that no case in this suite currently asserts a documented contract the
+> product fails to meet. §2 and §4 remain the honest statement of what is unmeasured.
 
 ---
 

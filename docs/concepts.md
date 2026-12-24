@@ -851,9 +851,11 @@ and the report names the owner. Exceptions expiring within 14 days produce warni
 > current feature.
 
 This is complementary to the temporary elevation pattern (where a developer needs a
-one-time bypass for debugging). Policy exceptions handle *approved, time-bounded
-deviations*. Temporary elevation handles *emergency access with audit trail and
-auto-expiry*. A mature governance system needs both.
+one-time bypass for debugging) — which is **also design intent and not shipped**, see
+[HARD/SOFT guardrail elevation](#hardsoft-guardrail-elevation). Policy exceptions
+handle *approved, time-bounded deviations*, and they are the half that exists today,
+enforced by `validate`. Temporary elevation would handle *emergency access with audit
+trail and auto-expiry*. A mature governance system needs both; AgentBoot ships one.
 
 ---
 
@@ -972,20 +974,32 @@ officially supported CLI surfaces, and those three are not equal:
 See the [platform capability matrix](platform-capability-matrix.md) for the full
 classification, and [guardrails.md](guardrails.md) for the compiled-hook mechanics.
 
-**SOFT guardrails** are deployed via the shared repo and can be temporarily elevated.
-The elevation mechanism:
+**SOFT guardrails** are deployed via the shared repo and are advisory rather than
+compile-time enforced — a lower scope may weaken one without failing the build.
 
-1. Developer invokes `/elevate {guardrail-name}` with a reason
-2. The skill grants a time-bounded bypass (default TTL: 30 minutes)
-3. An audit log entry is created: who elevated, what, why, when, TTL
-4. When the TTL expires, the guardrail automatically re-engages
-5. All actions taken during the elevation window are logged
+> **Design intent, not shipped:** automated elevation. The mechanism described below —
+> a `/elevate {guardrail-name}` skill granting a time-bounded bypass (default TTL 30
+> minutes), writing an audit-log entry recording who/what/why/when, auto-re-engaging on
+> expiry, and logging every action taken inside the window — **does not exist**. There
+> is no `/elevate` skill, no elevation token, and no audit-log writer; `doctor` and
+> `conformance` know nothing about it. `grep -rn "elevate" scripts/ core/ templates/`
+> returns nothing. The parameters below are precise enough to plan around, which is
+> exactly why they are marked rather than left reading as current behaviour.
+>
+> 1. Developer invokes `/elevate {guardrail-name}` with a reason
+> 2. The skill grants a time-bounded bypass (default TTL: 30 minutes)
+> 3. An audit log entry is created: who elevated, what, why, when, TTL
+> 4. When the TTL expires, the guardrail automatically re-engages
+> 5. All actions taken during the elevation window are logged
 
-For larger organizations where automated elevation creates audit risk, AgentBoot also
-supports a manual escalation model: the developer files a GitHub issue requesting
-bypass, a designated approver grants or denies it, and the decision is recorded. This
-is the pattern used in a large enterprise design, where the team size and
-compliance requirements made automated elevation inappropriate.
+**What you can do today** is the manual escalation model, which needs no AgentBoot
+feature: the developer files a GitHub issue requesting bypass, a designated approver
+grants or denies it, and the decision is recorded. For larger organizations where
+automated elevation would itself create audit risk, this is the preferable model
+anyway — it is the pattern used in a large enterprise design, where team size and
+compliance requirements made automated elevation inappropriate. The shipped mechanical
+control for approved deviations is the **policy-exception file** (owner + expiry,
+enforced by `validate`) — see [configuration § Policy exceptions](configuration.md#policy-exceptions--owners-and-expiration-dates).
 
 A mature governance system needs both HARD/SOFT tiers and both temporary elevation
 (for debugging) and permanent exceptions (ADRs, described above).

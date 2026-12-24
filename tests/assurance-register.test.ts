@@ -116,6 +116,19 @@ describe("assurance-claim register", () => {
           "configuration.md) and has never been exercised against a real remote. Its third silent " +
           "deferral is what made this direction necessary.",
       },
+      {
+        claim: "semantic fidelity",
+        find: /one source of truth for how your AI agents behave/i,
+        row: /semantic fidelity/i,
+        reason:
+          "E12 named exactly TWO claims at this cut — PR mode and semantic fidelity. PR mode got " +
+          "row 15 and a detector; semantic fidelity got neither, and the entry gate was still " +
+          "reported met. The gate whose whole purpose is 'no public claim outruns its register " +
+          "row' shipped with one of its own two named claims unregistered, which is the defect " +
+          "class it exists to catch, occurring inside the mechanism built to catch it. The claim " +
+          "is asserted at the level of EMITTED CONFIGURATION; no probe observes two hosts " +
+          "behaving alike, and X19 (semantic-fidelity conformance) is 1.x.",
+      },
     ];
 
     /** The surfaces a claim can be made on. Docs are read raw on GitHub too, so `docs/` is in full. */

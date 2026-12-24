@@ -79,8 +79,16 @@ silently ignored.
 | **Published package** | `package-lock.json` | **Yes** — this is what `npm i agentboot` installs |
 | **Documentation site** | `website/package-lock.json` | **No** — `website/` is `private: true` and is excluded from the published tarball |
 
-The docs-site exclusion is verifiable, not asserted — `npm pack --dry-run` lists the exact
-90 files that ship, and no path under `website/` appears among them.
+The docs-site exclusion is verifiable, not asserted: `npm pack --dry-run --json` lists every
+file that ships, and no path under `website/` appears among them. Since 2026-08-15 that is a
+**probe, not a sentence** — `tests/release-workflow.test.ts` runs the pack and fails the
+build if any `website/` path reaches the tarball, so every "accepted — website only"
+disposition below is re-measured on each CI run rather than trusted.
+
+> This paragraph used to name an exact file count. It said 90; the tarball had grown to 95
+> one release later, and nothing noticed — a hand-maintained number drifting inside the very
+> document that argues for measuring instead of asserting. The count carried no assurance
+> value (the claim is *which* files ship, not how many), so it is gone rather than corrected.
 
 ### Published package tree — clean
 
@@ -168,14 +176,22 @@ version-pinned by the preset. `@docusaurus/core` is already on the latest publis
 
 **Cross-check against GitHub's alert list.** `gh api repos/:owner/:repo/dependabot/alerts`
 on 2026-08-11 returned ten open alerts: nine against `website/package-lock.json` and one
-against the root `package-lock.json` (postcss GHSA-fxqj-rqcc-2cmp). The root alert is
-already resolved in this branch's lockfile (postcss 8.5.26) — Dependabot measures the
+against the root `package-lock.json` (postcss GHSA-fxqj-rqcc-2cmp). The root alert was
+already resolved in that branch's lockfile (postcss 8.5.26) — Dependabot measures the
 default branch, so alerts for both trees close on merge, not on commit. Of the nine website
-alerts, six are cleared by the changes above (brace-expansion ×2, fast-uri, postcss,
-serialize-javascript ×2); three remain and are dispositioned here — `image-size` ×2 and
-`uuid`. Alert counts and `npm audit` counts do not have to match (Dependabot dedupes and
-lags); when they disagree, `npm audit` against the committed lockfile is the number to
-trust, because it is the tree that actually builds.
+alerts, six were expected to clear on merge (brace-expansion ×2, fast-uri, postcss,
+serialize-javascript ×2), leaving three dispositioned here — `image-size` ×2 and `uuid`.
+
+**Re-measured 2026-08-15, after the v0.21.0 merge: the prediction held.** The same query
+returns **34 fixed and 3 open**, and the three open are exactly the three dispositioned in
+the table above — both `image-size` alerts and the `uuid` alert, all against
+`website/package-lock.json`. No alert remains against the root tree. This is recorded
+because the 2026-08-11 entry made a *falsifiable* claim about what merging would do, and a
+prediction nobody checks is indistinguishable from one that failed.
+
+Alert counts and `npm audit` counts do not have to match (Dependabot dedupes and lags);
+when they disagree, `npm audit` against the committed lockfile is the number to trust,
+because it is the tree that actually builds.
 
 ## What AgentBoot's own security model covers
 

@@ -12,6 +12,7 @@
  */
 
 import { describe, it, expect } from "vitest";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import yaml from "js-yaml";
@@ -122,10 +123,96 @@ describe("release.yml — decoupled publish contract", () => {
   });
 });
 
+/**
+ * SECURITY.md's dependency-advisory register rests on ONE structural fact: the
+ * docs-site tree never reaches a user, because `website/` is not in the
+ * published tarball. Every "accepted — website only" disposition in that file is
+ * void the moment that stops being true.
+ *
+ * It was asserted in prose and measured by hand. The prose also carried an exact
+ * file count, which had already drifted (90 written, 95 actual) one release
+ * later — the same reader/writer drift this release spent its budget closing,
+ * in the document that argues against it. The count is gone; the claim that
+ * carries the assurance is now a probe.
+ */
+describe("published tarball — the boundary SECURITY.md's dispositions rest on", () => {
+  const packed = (() => {
+    // `shell: true`, deliberately. On Windows the executable is `npm.cmd`, and
+    // Node will not launch a `.cmd` without a shell — `spawnSync("npm", [...])`
+    // fails there with ENOENT and EMPTY output, which is the exact shape that
+    // produced 302 phantom Windows failures in this release via
+    // `node_modules/.bin/tsx`. tests/no-bin-shim-spawn.test.ts guards that
+    // specific shim and would not have caught this one, so the comment is the
+    // guard here: any `npm`/`npx` launched from a test needs a shell.
+    const r = spawnSync("npm pack --dry-run --json", {
+      cwd: ROOT,
+      encoding: "utf8",
+      shell: true,
+      timeout: 180_000,
+    });
+    if (r.status !== 0) {
+      throw new Error(
+        `npm pack --dry-run failed (status ${r.status}${r.error ? `, ${r.error.message}` : ""}): ` +
+          `${r.stdout ?? ""}${r.stderr ?? ""}`,
+      );
+    }
+    const start = r.stdout.indexOf("[");
+    if (start < 0) throw new Error(`npm pack produced no JSON: ${r.stdout}`);
+    const parsed = JSON.parse(r.stdout.slice(start)) as Array<{
+      files: Array<{ path: string }>;
+    }>;
+    return parsed[0]!.files.map((f) => f.path.split(path.sep).join("/"));
+  })();
+
+  it("sees a real file list (an empty list would pass every assertion below)", () => {
+    expect(packed.length).toBeGreaterThan(50);
+    expect(packed).toContain("bin/agentboot.js");
+  });
+
+  it("ships nothing from website/", () => {
+    const leaked = packed.filter((f) => f === "website" || f.startsWith("website/"));
+    expect(
+      leaked,
+      `website/ reached the published tarball: ${leaked.join(", ")}\n` +
+        `SECURITY.md accepts the image-size and uuid advisories BECAUSE that tree ` +
+        `does not reach users. If this list is non-empty, those dispositions are ` +
+        `wrong and must be re-decided before release.`,
+    ).toEqual([]);
+  });
+
+  it("website/ is private, so a mis-set files[] cannot publish it either", () => {
+    // Belt and braces: `files` in package.json is the mechanism, `private: true`
+    // is the backstop. Losing both silently is what this pins.
+    const sitePkg = JSON.parse(
+      fs.readFileSync(path.join(ROOT, "website", "package.json"), "utf8"),
+    ) as { private?: boolean };
+    expect(sitePkg.private).toBe(true);
+  });
+});
+
 describe("validate.yml — honest merge gate", () => {
   it("does not mask any matrix leg with continue-on-error", () => {
     expect(validateRaw).not.toContain("continue-on-error");
     expect(validate.jobs.validate["continue-on-error"]).toBeUndefined();
+  });
+
+  it("can be dispatched manually against an arbitrary ref", () => {
+    // Without this, a branch that is neither main/release/** nor attached to an
+    // open PR can only be tested by pushing a commit. Five empty commits went
+    // into diagnosing the v0.21.0 Windows leg for exactly that reason.
+    expect(Object.keys(validate.on)).toContain("workflow_dispatch");
+  });
+
+  it("takes no dispatch inputs that could narrow the matrix", () => {
+    // A leg-selecting input would make the REQUIRED gate's matrix a computed
+    // expression, whose failure mode is a PR running one leg and reporting
+    // green. Narrow-scope diagnosis belongs in debug-runner.yml, which gates
+    // nothing.
+    expect(validate.on.workflow_dispatch ?? null).toBeNull();
+    expect(validate.jobs.validate.strategy.matrix.os).toEqual([
+      "ubuntu-latest",
+      "windows-latest",
+    ]);
   });
 
   it("pins external tools installed inside the gate to exact versions", () => {
